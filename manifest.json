@@ -1,0 +1,19 @@
+{
+  "name": "Shaya Bricks",
+  "short_name": "Shaya Bricks",
+  "description": "Free neon brick ball game by Shaya Earn Network. Aim, shoot balls, break bricks and beat your stage.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050816",
+  "theme_color": "#050816",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
