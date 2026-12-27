@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Shaya Bricks - Free Ball Brick Game</title>
-<meta name="description" content="Free neon brick ball game by Shaya Earn Network. Aim, shoot balls, break bricks and beat your stage.">
+<meta name="description" content="Free neon brick ball game by Shaya Earn Network. Aim, shoot balls, break bricks, earn coins and beat your stage.">
 <meta name="theme-color" content="#050816">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <style>
@@ -18,6 +18,9 @@ canvas{width:100%;max-width:496px;height:auto;background:linear-gradient(180deg,
 .controls{display:flex;gap:8px;justify-content:center;margin-top:10px}
 button{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:99px;padding:11px 16px;font-weight:900;cursor:pointer}
 button.on{background:var(--gold);color:#111}.btn{display:block;background:var(--gold);color:#111;padding:14px;border-radius:99px;font-weight:900;margin-top:14px}
+.shop{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.shop button{padding:12px 4px;font-size:12px;line-height:1.4;border-radius:16px}
+.shop b{color:var(--gold);font-size:14px}
 .banner-box{min-height:250px;display:flex;align-items:center;justify-content:center;margin-top:14px}
 .bottom-nav{position:fixed;left:12px;right:12px;bottom:12px;background:rgba(16,19,29,.97);border:1px solid var(--line);border-radius:99px;display:grid;grid-template-columns:1fr 1fr;padding:8px}
 .bottom-nav a{color:var(--muted);font-size:12px;font-weight:800;padding:9px;border-radius:99px}.bottom-nav a.active{background:var(--gold);color:#111}
@@ -39,6 +42,11 @@ button.on{background:var(--gold);color:#111}.btn{display:block;background:var(--
 <button id="speedBtn">⏩ Speed x1</button>
 <button id="restartBtn">↻ Restart</button>
 <button id="shareBtn">Share</button>
+</div>
+<div class="shop">
+<button id="reviveBtn">❤️ Revive<br><b>50 🪙</b></button>
+<button id="ballsBtn">⚪ +5 Balls<br><b>30 🪙</b></button>
+<button id="bombBtn">💣 Bomb Row<br><b>40 🪙</b></button>
 </div>
 <div class="banner-box"><div data-banner-id="6157615"></div></div>
 <a class="btn" href="https://shayaearnnetworkza.github.io/shaya-earn-network/">Open Shaya Earn Network</a>
@@ -81,7 +89,7 @@ function endTurn(){
  bricks.forEach(b=>b.row++);pickups.forEach(p=>p.row++);
  pickups=pickups.filter(p=>TOP+p.row*CELL<CELL*8);
  if(bricks.some(b=>TOP+b.row*CELL+4+BRICK>=H-37)){
-  gameOver=true;$('msg').innerText='Game Over! Bricks touched your ball. Stage '+stage+'. Tap Restart.';save();return;
+  gameOver=true;$('msg').innerText='Game Over! Bricks touched your ball. Revive 50 🪙 or Restart.';save();return;
  }
  newRow();save();
 }
@@ -139,7 +147,7 @@ function draw(){
  if(gameOver){
   x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,W,H);
   x.fillStyle='#f5c518';x.font='900 42px Arial';x.fillText('GAME OVER',W/2,H/2-20);
-  x.fillStyle='#fff';x.font='700 20px Arial';x.fillText('Stage '+stage,W/2,H/2+22);
+  x.fillStyle='#fff';x.font='700 20px Arial';x.fillText('Stage '+stage+' • Revive 50 🪙',W/2,H/2+22);
  }
 }
 function loop(){
@@ -151,6 +159,32 @@ function loop(){
  }
  draw();requestAnimationFrame(loop);
 }
+function spend(cost){
+ if(coins<cost){$('msg').innerText='Not enough coins. Need '+cost+' 🪙, you have '+coins+' 🪙.';return false}
+ coins-=cost;save();return true;
+}
+$('reviveBtn').onclick=()=>{
+ if(!gameOver){$('msg').innerText='Revive only works after Game Over.';return}
+ if(!spend(50))return;
+ bricks=bricks.filter(b=>TOP+b.row*CELL+4+BRICK<H-37-CELL*2);
+ pickups=pickups.filter(p=>TOP+p.row*CELL<CELL*6);
+ gameOver=false;shooting=false;balls=[];
+ $('msg').innerText='Revived! Bottom bricks cleared. Shoot again.';save();
+};
+$('ballsBtn').onclick=()=>{
+ if(gameOver){$('msg').innerText='Game over. Revive or Restart first.';return}
+ if(!spend(30))return;
+ ballCount+=5;$('msg').innerText='+5 balls added. Now x'+ballCount+' balls.';save();
+};
+$('bombBtn').onclick=()=>{
+ if(gameOver){$('msg').innerText='Game over. Revive or Restart first.';return}
+ if(!bricks.length){$('msg').innerText='No bricks to bomb.';return}
+ if(!spend(40))return;
+ let bottomRow=Math.max(...bricks.map(b=>b.row));
+ let cleared=bricks.filter(b=>b.row===bottomRow).length;
+ bricks=bricks.filter(b=>b.row!==bottomRow);
+ $('msg').innerText='💣 Bomb cleared '+cleared+' bricks from bottom row.';save();
+};
 $('speedBtn').onclick=e=>{speed=speed===1?3:1;e.target.innerText='⏩ Speed x'+speed;e.target.classList.toggle('on',speed===3)};
 $('restartBtn').onclick=restart;
 $('shareBtn').onclick=async()=>{
