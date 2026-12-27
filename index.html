@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Shaya Bricks - Free Ball Brick Game</title>
+<meta name="description" content="Free neon brick ball game by Shaya Earn Network. Aim, shoot balls, break bricks and beat your stage.">
+<meta name="theme-color" content="#050816">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#050816;--panel:#10131d;--line:#22283a;--text:#fff;--muted:#9aa3b5;--gold:#f5c518}
+*{margin:0;padding:0;box-sizing:border-box}body{background:radial-gradient(700px 400px at 50% 0%,#17265c,var(--bg) 65%);color:var(--text);font-family:system-ui,Arial,sans-serif;text-align:center;padding-bottom:84px;overflow-x:hidden}
+a{color:var(--gold);text-decoration:none}.wrap{max-width:520px;margin:auto;padding:0 12px}
+.top{height:58px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:900;color:#fff}.logo span{color:var(--gold)}.logo small{display:block;font-size:8px;letter-spacing:2px;color:var(--muted);text-align:left}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:12px;font-weight:900}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:6px 0 10px}
+.stat{background:rgba(16,19,29,.9);border:1px solid var(--line);border-radius:14px;padding:8px}.stat small{color:var(--muted);font-size:10px;letter-spacing:1px}.stat b{display:block;font-size:20px}
+canvas{width:100%;max-width:496px;height:auto;background:linear-gradient(180deg,#071033,#050816);border:2px solid #26356e;border-radius:18px;touch-action:none;box-shadow:0 0 35px rgba(50,110,255,.25)}
+.controls{display:flex;gap:8px;justify-content:center;margin-top:10px}
+button{background:var(--panel);color:#fff;border:1px solid var(--line);border-radius:99px;padding:11px 16px;font-weight:900;cursor:pointer}
+button.on{background:var(--gold);color:#111}.btn{display:block;background:var(--gold);color:#111;padding:14px;border-radius:99px;font-weight:900;margin-top:14px}
+.banner-box{min-height:250px;display:flex;align-items:center;justify-content:center;margin-top:14px}
+.bottom-nav{position:fixed;left:12px;right:12px;bottom:12px;background:rgba(16,19,29,.97);border:1px solid var(--line);border-radius:99px;display:grid;grid-template-columns:1fr 1fr;padding:8px}
+.bottom-nav a{color:var(--muted);font-size:12px;font-weight:800;padding:9px;border-radius:99px}.bottom-nav a.active{background:var(--gold);color:#111}
+.mut{color:var(--muted);font-size:13px;margin-top:8px}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+<a class="logo" href="index.html">SHAYA <span>BRICKS</span><small>BY SHAYA EARN NETWORK</small></a>
+<div class="pill">🪙 <span id="coins">0</span></div>
+</header>
+
+<div class="stats">
+<div class="stat"><small>STAGE</small><b id="stage">1</b></div>
+<div class="stat"><small>BALLS</small><b id="balls">1</b></div>
+<div class="stat"><small>BEST</small><b id="best">1</b></div>
+</div>
+
+<canvas id="game" width="496" height="620"></canvas>
+<p class="mut" id="msg">Drag to aim, release to shoot. Break bricks before they reach bottom.</p>
+
+<div class="controls">
+<button id="speedBtn">⏩ Speed x1</button>
+<button id="restartBtn">↻ Restart</button>
+<button id="shareBtn">Share</button>
+</div>
+
+<div class="banner-box"><div data-banner-id="CHANGE_ME"></div></div>
+
+<a class="btn" href="https://shayaearnnetworkza.github.io/shaya-earn-network/">Open Shaya Earn Network</a>
+<p class="mut">© 2026 Shaya Earn Network • Shaya Bricks</p>
+</div>
+
+<nav class="bottom-nav">
+<a class="active" href="index.html">Bricks</a>
+<a href="https://shayaearnnetworkza.github.io/shaya-earn-network/">Shaya Earn</a>
+</nav>
+
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d');
+const W=496,H=620,COLS=7,CELL=W/COLS,BRICK=CELL-8,TOP=10;
+let stage=1,ballCount=1,coins=+localStorage.shayaBricksCoins||0,best=+localStorage.shayaBricksBest||1;
+let bricks=[],pickups=[],balls=[],shooting=false,aim=null,speed=1,launchX=W/2,nextLaunchX=null,launched=0,launchTimer=0,aimDir=null,gameOver=false;
+const colors=['#2ee66b','#ffe600','#ff8a00','#ff2d95','#8b5cf6','#00c2ff','#ff3b30'];
+const $=id=>document.getElementById(id);
+function save(){$('stage').innerText=stage;$('balls').innerText=ballCount;$('best').innerText=best;$('coins').innerText=coins;localStorage.shayaBricksCoins=coins;localStorage.shayaBricksBest=best}
+function newRow(){
+ const used=new Set();
+ let count=2+Math.floor(Math.random()*3);
+ for(let i=0;i<count;i++){
+  let col;do{col=Math.floor(Math.random()*COLS)}while(used.has(col));used.add(col);
+  let hp=Math.max(1,Math.round(stage*(0.7+Math.random()*1.3)));
+  bricks.push({col,row:0,hp,max:hp});
+ }
+ if(Math.random()<0.85){
+  let col;do{col=Math.floor(Math.random()*COLS)}while(used.has(col));
+  pickups.push({col,row:0});
+ }
+}
+function restart(){stage=1;ballCount=1;bricks=[];pickups=[];balls=[];shooting=false;launchX=W/2;gameOver=false;newRow();$('msg').innerText='Drag to aim, release to shoot.';save()}
+function pos(e){const r=c.getBoundingClientRect();const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left)*W/r.width,y:(t.clientY-r.top)*H/r.height}}
+c.addEventListener('pointerdown',e=>{if(!shooting&&!gameOver)aim=pos(e)});
+c.addEventListener('pointermove',e=>{if(aim)aim=pos(e)});
+c.addEventListener('pointerup',()=>{
+ if(!aim||shooting||gameOver)return;
+ let dx=aim.x-launchX,dy=aim.y-(H-28);
+ if(dy>-30){aim=null;return}
+ let len=Math.hypot(dx,dy);aimDir={x:dx/len*8,y:dy/len*8};
+ shooting=true;launched=0;launchTimer=0;nextLaunchX=null;aim=null;
+});
+function endTurn(){
+ shooting=false;balls=[];stage++;best=Math.max(best,stage);
+ if(nextLaunchX!==null)launchX=nextLaunchX;
+ bricks.forEach(b=>b.row++);pickups.forEach(p=>p.row++);
+ pickups=pickups.filter(p=>p.row<9);
+ if(bricks.some(b=>b.row>=9)){gameOver=true;$('msg').innerText='Game Over! Stage '+stage+'. Tap Restart.';save();return}
+ newRow();save();
+}
+function stepBall(b){
+ b.x+=b.vx*speed;b.y+=b.vy*speed;
+ if(b.x<8){b.x=8;b.vx=Math.abs(b.vx)}
+ if(b.x>W-8){b.x=W-8;b.vx=-Math.abs(b.vx)}
+ if(b.y<8){b.y=8;b.vy=Math.abs(b.vy)}
+ if(b.y>=H-28&&b.vy>0){
+  if(nextLaunchX===null)nextLaunchX=Math.max(20,Math.min(W-20,b.x));
+  b.done=true;return;
+ }
+ for(const p of pickups){
+  let px=p.col*CELL+CELL/2,py=TOP+p.row*CELL+CELL/2;
+  if(Math.hypot(b.x-px,b.y-py)<22){p.hit=true;ballCount++;coins+=1;save()}
+ }
+ pickups=pickups.filter(p=>!p.hit);
+ for(const br of bricks){
+  let bx=br.col*CELL+4,by=TOP+br.row*CELL+4;
+  let cx=Math.max(bx,Math.min(b.x,bx+BRICK)),cy=Math.max(by,Math.min(b.y,by+BRICK));
+  if(Math.hypot(b.x-cx,b.y-cy)<8){
+   br.hp--;coins+=1;
+   let left=Math.abs(b.x-bx),right=Math.abs(b.x-(bx+BRICK)),top=Math.abs(b.y-by),bottom=Math.abs(b.y-(by+BRICK));
+   let m=Math.min(left,right,top,bottom);
+   if(m===left)b.vx=-Math.abs(b.vx);else if(m===right)b.vx=Math.abs(b.vx);
+   else if(m===top)b.vy=-Math.abs(b.vy);else b.vy=Math.abs(b.vy);
+   b.x+=b.vx;b.y+=b.vy;
+   if(br.hp<=0)coins+=5;
+   break;
+  }
+ }
+ bricks=bricks.filter(b=>b.hp>0);save();
+}
+function draw(){
+ x.clearRect(0,0,W,H);
+ x.strokeStyle='rgba(255,255,255,.05)';
+ for(let i=1;i<COLS;i++){x.beginPath();x.moveTo(i*CELL,0);x.lineTo(i*CELL,H);x.stroke()}
+ for(const br of bricks){
+  let bx=br.col*CELL+4,by=TOP+br.row*CELL+4;
+  let ratio=br.hp/Math.max(1,stage*2);
+  x.fillStyle=colors[Math.min(colors.length-1,Math.floor(ratio*colors.length))];
+  x.shadowColor=x.fillStyle;x.shadowBlur=14;
+  x.beginPath();x.roundRect(bx,by,BRICK,BRICK,10);x.fill();x.shadowBlur=0;
+  x.fillStyle='#fff';x.font='900 24px Arial';x.textAlign='center';x.textBaseline='middle';
+  x.fillText(br.hp,bx+BRICK/2,by+BRICK/2);
+ }
+ for(const p of pickups){
+  let px=p.col*CELL+CELL/2,py=TOP+p.row*CELL+CELL/2;
+  x.strokeStyle='#c084fc';x.lineWidth=5;x.shadowColor='#c084fc';x.shadowBlur=16;
+  x.beginPath();x.arc(px,py,15,0,Math.PI*2);x.stroke();x.shadowBlur=0;
+  x.fillStyle='#fff';x.font='900 15px Arial';x.textAlign='center';x.fillText('+1',px,py+1);
+ }
+ if(aim&&!shooting){
+  let dx=aim.x-launchX,dy=aim.y-(H-28),len=Math.hypot(dx,dy)||1;
+  x.fillStyle='#fff';
+  for(let i=1;i<18;i++){x.beginPath();x.arc(launchX+dx/len*i*18,H-28+dy/len*i*18,4,0,Math.PI*2);x.fill()}
+ }
+ x.fillStyle='#fff';x.shadowColor='#fff';x.shadowBlur=12;
+ x.beginPath();x.arc(launchX,H-28,9,0,Math.PI*2);x.fill();x.shadowBlur=0;
+ x.font='900 15px Arial';x.textAlign='center';x.fillText('x'+ballCount,launchX,H-5);
+ for(const b of balls){x.beginPath();x.arc(b.x,b.y,8,0,Math.PI*2);x.fill()}
+ if(gameOver){
+  x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,W,H);
+  x.fillStyle='#f5c518';x.font='900 42px Arial';x.fillText('GAME OVER',W/2,H/2-20);
+  x.fillStyle='#fff';x.font='700 20px Arial';x.fillText('Stage '+stage,W/2,H/2+22);
+ }
+}
+function loop(){
+ if(shooting){
+  launchTimer--;
+  if(launched<ballCount&&launchTimer<=0){
+   balls.push({x:launchX,y:H-28,vx:aimDir.x,vy:aimDir.y,done:false});
+   launched++;launchTimer=5;
+  }
+  balls.forEach(stepBall);balls=balls.filter(b=>!b.done);
+  if(launched>=ballCount&&balls.length===0)endTurn();
+ }
+ draw();requestAnimationFrame(loop);
+}
+$('speedBtn').onclick=e=>{speed=speed===1?3:1;e.target.innerText='⏩ Speed x'+speed;e.target.classList.toggle('on',speed===3)};
+$('restartBtn').onclick=restart;
+$('shareBtn').onclick=async()=>{
+ const d={title:'Shaya Bricks',text:'Play Shaya Bricks free',url:location.href};
+ if(navigator.share){try{await navigator.share(d)}catch(e){}}
+ else{await navigator.clipboard.writeText(location.href);$('msg').innerText='Link copied.'}
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+restart();loop();
+</script>
+<!-- PASTE NEW ONCLICKA SCRIPT HERE -->
+</body></html>
